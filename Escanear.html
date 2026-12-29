@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>SCFA — Escanear asistencia</title>
+<script>
+// ============================================================
+// ⚠️ LO ÚNICO QUE DEBES CAMBIAR: pega aquí la URL de tu aplicación
+//    web de Apps Script (la que termina en /exec)
+// ============================================================
+var API_URL = 'PEGA_AQUI_TU_URL_QUE_TERMINA_EN_/exec';
+</script>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;font-family:'Segoe UI',Roboto,Arial,sans-serif}
+  html,body{height:100%}
+  body{background:#141414;color:#e4e4e4}
+  button,input{font-size:16px}
+  .oculto{display:none!important}
+  button:focus-visible,input:focus-visible{outline:2px solid #22c55e;outline-offset:2px}
+
+  #login{min-height:100%}
+  .lg-pantalla{display:grid;grid-template-columns:52fr 48fr;background:#fff;color:#1f2937}
+  .lg-marca{background:linear-gradient(155deg,#0b1f1a,#0f3a30 55%,#14604a);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px}
+  .lg-logo{width:150px;height:150px}
+  .lg-nombre{font-size:42px;font-weight:700;letter-spacing:10px;margin:18px -10px 6px 0}
+  .lg-lema{font-size:18px;color:#c3ddd3}
+  .lg-lado{display:flex;align-items:center;justify-content:center;padding:24px;overflow:auto}
+  .lg-form{width:100%;max-width:330px}
+  .lg-form h1{font-size:27px;color:#1f2937;text-align:left}
+  .lg-form>p{font-size:15px;color:#5b6673;margin:4px 0 22px;text-align:left}
+  .lg-form label{display:block;font-size:14px;font-weight:600;color:#374151;margin:14px 0 6px}
+  .lg-form input{width:100%;height:46px;padding:0 12px;margin:0;border:1px solid #c5cdd6;border-radius:9px;background:#fff;color:#1f2937;font-size:16px}
+  .lg-form input:focus{outline:2px solid #15803d;outline-offset:0;border-color:#15803d}
+  .lg-clave{position:relative}
+  .lg-clave input{padding-right:50px}
+  .lg-ojo{position:absolute;right:2px;top:1px;width:44px;height:44px;border:0;background:none;color:#5b6673;cursor:pointer;display:flex;align-items:center;justify-content:center}
+  .lg-ojo[aria-pressed="true"]{color:#15803d}
+  .lg-entrar{width:100%;height:48px;margin-top:20px;border:0;border-radius:9px;background:#15803d;color:#fff;font-size:16px;font-weight:700;cursor:pointer}
+  .lg-entrar:hover{background:#166534}
+  .lg-entrar:disabled{opacity:.65}
+  .lg-enlaces{display:flex;justify-content:space-between;margin-top:8px}
+  .lg-enlaces button{border:0;background:none;color:#15803d;font-size:14px;font-weight:600;cursor:pointer;padding:12px 0}
+  .lg-entrar:focus-visible,.lg-ojo:focus-visible,.lg-enlaces button:focus-visible{outline:2px solid #15803d;outline-offset:2px}
+  .lg-error{margin-top:12px;font-size:14px;color:#b91c1c}
+  @media (max-width:760px),(orientation:portrait){
+    .lg-pantalla{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+    .lg-marca{padding:28px 20px}
+    .lg-logo{width:84px;height:84px}
+    .lg-nombre{font-size:28px;margin-top:10px}
+    .lg-lema{font-size:15px}
+    .lg-lado{align-items:flex-start;padding-top:36px}
+  }
+  .btn{padding:12px 16px;border-radius:6px;border:1px solid #444;background:#222;color:#e4e4e4;cursor:pointer;min-height:46px}
+  .btn.pri{background:#22c55e;border-color:#22c55e;color:#000;font-weight:700}
+  .btn:disabled{opacity:.6}
+
+  #app{height:100vh;height:100dvh;display:flex;flex-direction:column}
+  header{display:flex;align-items:center;gap:10px;padding:8px 14px;background:#1a1a1a;border-bottom:1px solid #2a2a2a}
+  header b{flex:1;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #reloj{font-size:18px;font-variant-numeric:tabular-nums}
+  main{flex:1;min-height:0;display:grid;grid-template-columns:3fr 2fr;gap:12px;padding:12px}
+  #visor{position:relative;background:#000;border-radius:10px;overflow:hidden;min-height:0}
+  video{width:100%;height:100%;object-fit:cover;display:block}
+  video.espejo{transform:scaleX(-1)}
+  #marco{position:absolute;inset:0;margin:auto;width:min(58%,300px);aspect-ratio:1;border:4px solid rgba(255,255,255,.75);border-radius:18px;pointer-events:none}
+  #marco.leido{border-color:#22c55e}
+  #avisoCam{position:absolute;inset:0;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;text-align:center;padding:24px;background:#000;line-height:1.5}
+  #panelLector{position:absolute;inset:0;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;text-align:center;padding:24px;background:#0f3a30;color:#fff;cursor:pointer}
+  #panelLector.inactivo{background:#713f12}
+  #lectorTit{font-size:26px;font-weight:800}
+  #lectorDet{font-size:16px;line-height:1.5;max-width:420px}
+  #lado{display:flex;flex-direction:column;gap:12px;min-height:0}
+  #resultado{border-radius:10px;padding:18px;background:#1f1f1f;border:2px solid #333;text-align:center;min-height:170px;display:flex;flex-direction:column;justify-content:center;gap:6px}
+  #resultado .tit{font-size:22px;font-weight:800}
+  #resultado .nom{font-size:24px;font-weight:700;overflow-wrap:anywhere}
+  #resultado .det{font-size:16px;color:inherit;opacity:.9}
+  #resultado.ok{background:#14532d;border-color:#22c55e;color:#fff}
+  #resultado.tarde{background:#713f12;border-color:#facc15;color:#fff}
+  #resultado.salida{background:#1e3a5f;border-color:#60a5fa;color:#fff}
+  #resultado.mal{background:#7f1d1d;border-color:#f87171;color:#fff}
+  #lista{flex:1;overflow:auto;list-style:none;background:#1c1c1c;border:1px solid #2a2a2a;border-radius:10px;min-height:0}
+  #lista li{display:flex;justify-content:space-between;gap:10px;padding:10px 14px;border-bottom:1px solid #262626;font-size:14px}
+  #lista .e-ok{color:#4ade80} #lista .e-tarde{color:#facc15} #lista .e-salida{color:#60a5fa} #lista .e-mal{color:#f87171} #lista .e-esp{color:#aaa}
+  #lista span:last-child{text-align:right;flex-shrink:0;max-width:55%}
+  #manual{display:flex;gap:8px}
+  #manual input{flex:1;min-width:0;padding:11px;border-radius:6px;border:1px solid #444;background:#1a1a1a;color:#e4e4e4}
+  @media (orientation:portrait),(max-width:700px){
+    main{grid-template-columns:1fr;grid-template-rows:1.1fr 1fr}
+    #resultado{min-height:130px;padding:12px}
+  }
+</style>
+</head>
+<body>
+
+<div id="login" class="lg-pantalla">
+    <div class="lg-marca">
+      <svg class="lg-logo" viewBox="0 0 120 120" fill="none" aria-hidden="true">
+        <path d="M8 34V20A12 12 0 0 1 20 8H34M86 8h14a12 12 0 0 1 12 12v14M112 86v14a12 12 0 0 1-12 12H86M34 112H20A12 12 0 0 1 8 100V86" stroke="#4ade80" stroke-width="8" stroke-linecap="round"/>
+        <path d="M60 32 24 49l36 17 36-17z" fill="#fff"/>
+        <path d="M38 62v14c0 6 10 11 22 11s22-5 22-11V62L60 72z" fill="#4ade80"/>
+        <path d="M92 52v22" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+      </svg>
+      <div class="lg-nombre">SCFA</div>
+      <div class="lg-lema">Control de asistencia escolar</div>
+    </div>
+  <div class="lg-lado">
+    <form class="lg-form" id="formLogin">
+      <h1>Escanear asistencia</h1>
+      <p>Ingresa con tu usuario y contraseña</p>
+      <label for="usuario">Usuario</label>
+      <input id="usuario" autocomplete="username" autocapitalize="none">
+      <label for="clave">Contraseña</label>
+      <div class="lg-clave"><input type="password" id="clave" autocomplete="current-password"><button type="button" class="lg-ojo" aria-label="Mostrar contraseña" aria-pressed="false" onclick="verClave(this)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+      <button class="lg-entrar" id="btnEntrar">Ingresar</button>
+      <div class="lg-error" id="errLogin" role="alert"></div>
+      <p style="margin:18px 0 0;font-size:13px">Versión 3 · cámara y lector de mano</p>
+    </form>
+  </div>
+</div>
+
+<div id="app" class="oculto">
+  <header>
+    <b id="quien"></b>
+    <span id="reloj"></span>
+    <button class="btn" id="btnModo">Usar lector</button>
+    <button class="btn" id="btnCamara">Cambiar cámara</button>
+    <button class="btn" id="btnSalir">Salir</button>
+  </header>
+  <main>
+    <div id="visor">
+      <video id="video" playsinline muted autoplay></video>
+      <div id="marco"></div>
+      <div id="avisoCam" class="oculto">
+        <div id="txtCam"></div>
+        <button class="btn pri" id="btnReintentar">Activar cámara</button>
+      </div>
+      <div id="panelLector" class="oculto">
+        <svg width="96" height="96" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"/></svg>
+        <div id="lectorTit"></div>
+        <div id="lectorDet"></div>
+      </div>
+    </div>
+    <div id="lado">
+      <div id="resultado" role="status" aria-live="polite"><div class="tit">Acerca el carnet</div><div class="det">Pon el código QR dentro del cuadro</div></div>
+      <form id="manual">
+        <input id="codigo" placeholder="Escribir código (AST0001-…)" aria-label="Escribir código" autocomplete="off" autocapitalize="characters">
+        <button class="btn">Registrar</button>
+      </form>
+      <ul id="lista"></ul>
+    </div>
+  </main>
+</div>
+
+<script>
+function verClave(btn) {
+  var input = btn.previousElementSibling, ver = input.type === 'password';
+  input.type = ver ? 'text' : 'password';
+  btn.setAttribute('aria-pressed', ver);
+}
+function $(id) { return document.getElementById(id); }
+var ses = null;            // { sesion, usuario, nombre }
+var stream = null, detector = null, bloqueoPantalla = null, audio = null;
+var camara = leer('scfa_camara') || 'environment';   // environment = trasera, user = frontal
+var modo = leer('scfa_modo') === 'lector' ? 'lector' : 'camara';
+var lienzo = document.createElement('canvas');
+var pincel = lienzo.getContext('2d', { willReadFrequently: true });
+var cola = [], enviando = false, vistos = {};
+
+function leer(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function guardar(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} }
+
+// ---------- Comunicación con Apps Script ----------
+function api(accion, datos) {
+  var corte = new AbortController();
+  var t = setTimeout(function () { corte.abort(); }, 30000);
+  // Sin cabeceras propias: así el navegador no hace una consulta previa que Apps Script no responde
+  return fetch(API_URL, {
+    method: 'POST', signal: corte.signal,
+    body: JSON.stringify({ sesion: ses && ses.sesion, accion: accion, datos: datos })
+  }).then(function (r) { return r.json(); }).finally(function () { clearTimeout(t); });
+}
+
+// ---------- Sesión ----------
+$('formLogin').onsubmit = function (ev) {
+  ev.preventDefault();
+  prepararSonido();
+  if (!/^https:\/\/.+\/exec$/.test(API_URL)) {
+    $('errLogin').textContent = 'Falta configurar esta página: edita Escanear.html y pega la URL de Apps Script en API_URL.';
+    return;
+  }
+  var btn = $('btnEntrar');
+  btn.disabled = true; btn.textContent = 'Verificando…'; $('errLogin').textContent = '';
+  api('login', { usuario: $('usuario').value, clave: $('clave').value }).then(function (r) {
+    if (!r.ok) { $('errLogin').textContent = r.msg; return; }
+    ses = { sesion: r.sesion, usuario: r.usuario, nombre: r.nombre };
+    guardar('scfa_sesion', JSON.stringify(ses));
+    $('clave').value = '';
+    entrar();
+  }).catch(function () {
+    $('errLogin').textContent = 'No se pudo conectar. Revisa el internet y que la aplicación esté publicada para "Cualquier usuario".';
+  }).finally(function () { btn.disabled = false; btn.textContent = 'Ingresar'; });
+};
+
+function entrar() {
+  $('login').classList.add('oculto');
+  $('app').classList.remove('oculto');
+  $('quien').textContent = ses.nombre || ses.usuario;
+  aplicarModo();
+  procesarCola();
+}
+
+function salir(msg) {
+  ses = null;
+  guardar('scfa_sesion', null);
+  try { sessionStorage.removeItem('scfa_pase'); } catch (e) {}
+  apagarCamara();
+  $('app').classList.add('oculto');
+  $('login').classList.remove('oculto');
+  $('errLogin').textContent = msg || '';
+}
+$('btnSalir').onclick = function () {
+  if (cola.length && !confirm('Hay ' + cola.length + ' registro(s) sin enviar. ¿Salir de todos modos?')) return;
+  cola = []; $('lista').textContent = ''; vistos = {};
+  salir();
+};
+
+// ---------- Cámara ----------
+function apagarCamara() {
+  clearTimeout(detector);
+  if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
+  stream = null;
+}
+
+function avisoCamara(txt) {
+  $('txtCam').textContent = txt || '';
+  $('avisoCam').classList.toggle('oculto', !txt);
+}
+
+var intento = 0;
+function iniciarCamara() {
+  apagarCamara();
+  avisoCamara('');
+  if (!navigator.mediaDevices || !window.jsQR) {
+    avisoCamara(window.jsQR ? 'Este navegador no permite usar la cámara. Abre la página con https:// en Chrome.'
+                            : 'No se cargó el lector de QR. Revisa el internet y recarga la página.');
+    return;
+  }
+  var este = ++intento;
+  navigator.mediaDevices.getUserMedia({
+    audio: false,
+    video: { facingMode: { ideal: camara }, width: { ideal: 1280 }, height: { ideal: 720 } }
+  }).then(function (s) {
+    if (este !== intento || !ses) { s.getTracks().forEach(function (t) { t.stop(); }); return; }
+    stream = s;
+    var v = $('video'), pista = s.getVideoTracks()[0];
+    // En PC la webcam no informa orientación: se muestra como espejo, igual que la frontal
+    v.classList.toggle('espejo', pista.getSettings().facingMode !== 'environment');
+    pista.onended = function () { if (stream === s) avisoCamara('La cámara se desconectó.'); };
+    v.srcObject = s;
+    v.play().catch(function () {});
+    mantenerPantalla();
+    leerCuadro();
+  }).catch(function (e) {
+    if (este !== intento) return;
+    avisoCamara(
+      e.name === 'NotAllowedError' ? 'La cámara está bloqueada. Toca el candado junto a la dirección, permite la Cámara y vuelve a intentar.' :
+      e.name === 'NotFoundError'   ? 'No se encontró ninguna cámara en este equipo. Si tienes un lector de mano, pulsa "Usar lector".' :
+      e.name === 'NotReadableError' ? 'Otra aplicación está usando la cámara. Ciérrala y vuelve a intentar.' :
+      'No se pudo abrir la cámara: ' + e.message);
+  });
+}
+$('btnReintentar').onclick = iniciarCamara;
+$('btnCamara').onclick = function () {
+  camara = camara === 'user' ? 'environment' : 'user';
+  guardar('scfa_camara', camara);
+  iniciarCamara();
+};
+
+function leerCuadro() {
+  var v = $('video');
+  if (!stream) return;
+  if (v.readyState >= 2 && v.videoWidth) {
+    var esc = Math.min(1, 720 / Math.max(v.videoWidth, v.videoHeight));
+    lienzo.width = Math.round(v.videoWidth * esc);
+    lienzo.height = Math.round(v.videoHeight * esc);
+    pincel.drawImage(v, 0, 0, lienzo.width, lienzo.height);
+    var img = pincel.getImageData(0, 0, lienzo.width, lienzo.height);
+    var qr = jsQR(img.data, img.width, img.height, { inversionAttempts: 'dontInvert' });
+    if (qr && qr.data) recibir(qr.data);
+  }
+  detector = setTimeout(leerCuadro, 120);
+}
+
+// Que la tablet no se duerma mientras escanea
+function mantenerPantalla() {
+  if (!navigator.wakeLock || document.hidden) return;
+  navigator.wakeLock.request('screen').then(function (w) { bloqueoPantalla = w; }).catch(function () {});
+}
+document.addEventListener('visibilitychange', function () {
+  if (!ses) return;
+  if (document.hidden) apagarCamara(); else aplicarModo();
+});
+
+// ---------- Lector de mano (USB, 2.4G o Bluetooth) ----------
+// El lector se comporta como un teclado: escribe el código y pulsa Enter.
+function aplicarModo() {
+  var lector = modo === 'lector';
+  $('btnModo').textContent = lector ? 'Usar cámara' : 'Usar lector';
+  $('btnCamara').classList.toggle('oculto', lector);
+  $('panelLector').classList.toggle('oculto', !lector);
+  if (lector) { intento++; apagarCamara(); avisoCamara(''); mantenerPantalla(); estadoLector(); }
+  else iniciarCamara();
+}
+$('btnModo').onclick = function () {
+  modo = modo === 'lector' ? 'camara' : 'lector';
+  guardar('scfa_modo', modo);
+  this.blur();
+  aplicarModo();
+};
+
+// Si otra ventana está al frente, lo que lea el lector se escribiría allá
+function estadoLector() {
+  var activo = document.hasFocus();
+  $('panelLector').classList.toggle('inactivo', !activo);
+  $('lectorTit').textContent = activo ? 'Lector listo' : 'Lector en pausa';
+  $('lectorDet').textContent = activo ? 'Apunta al código QR del carnet y aprieta el gatillo.' : 'Toca aquí para volver a activarlo.';
+}
+window.addEventListener('focus', estadoLector);
+window.addEventListener('blur', estadoLector);
+
+// "ast0001'aaaa1111" -> "AST0001-AAAA1111": corrige el guion que cambia un teclado en español y las minúsculas
+var FORMATO_CODIGO = /^AST(\d{4,}?)[^A-Z0-9]*([0-9A-F]{8})$/;
+function normalizarCodigo(t) {
+  t = String(t).trim();
+  var m = t.toUpperCase().match(FORMATO_CODIGO);
+  return m ? 'AST' + m[1] + '-' + m[2] : t;
+}
+
+var bufer = '', ultimaTecla = 0, finLectura = null;
+document.addEventListener('keydown', function (e) {
+  if (!ses || e.ctrlKey || e.altKey || e.metaKey || e.target === $('codigo')) return;
+  var ahora = Date.now();
+  if (ahora - ultimaTecla > 400) bufer = ''; // una persona escribe más lento que el lector
+  if (e.key === 'Enter' || e.key === 'Tab') {
+    if (bufer.length < 4) return;
+    e.preventDefault(); // que el Enter del lector no pulse un botón de la pantalla
+    leerBufer();
+  } else if (e.key.length === 1 || e.code === 'Minus') {
+    bufer += e.code === 'Minus' ? '-' : e.key;
+    ultimaTecla = ahora;
+    clearTimeout(finLectura);
+    // Por si el lector está configurado sin Enter al final
+    finLectura = setTimeout(function () { if (FORMATO_CODIGO.test(bufer.toUpperCase())) leerBufer(); }, 250);
+  }
+}, true);
+function leerBufer() {
+  clearTimeout(finLectura);
+  var codigo = bufer;
+  bufer = '';
+  prepararSonido();
+  recibir(normalizarCodigo(codigo), true);
+}
+
+// ---------- Registro ----------
+// La cámara sigue leyendo mientras se envía: los alumnos no esperan la respuesta del servidor.
+function recibir(codigo, desdeLector) {
+  codigo = String(codigo).trim().slice(0, 100);
+  if (!codigo) return;
+  var ahora = Date.now();
+  var repetido = vistos[codigo] && ahora - vistos[codigo] < 15000;
+  vistos[codigo] = ahora; // mientras siga frente a la cámara no se vuelve a enviar
+  if (repetido) {
+    // Con la cámara es normal (el carnet sigue enfrente); con el lector hay que responder al gatillo
+    if (desdeLector && !cola.length) { mostrar('', 'Código ya leído', '', 'Mira el resultado en la lista.'); pitido(440, 0.12); }
+    return;
+  }
+
+  pitido(880, 0.08);
+  $('marco').classList.add('leido');
+  setTimeout(function () { $('marco').classList.remove('leido'); }, 400);
+
+  var li = document.createElement('li');
+  li.append(document.createElement('span'), document.createElement('span'));
+  $('lista').prepend(li);
+  while ($('lista').children.length > 60) $('lista').lastChild.remove();
+  pintarFila(li, codigo, 'Enviando…', 'esp');
+  if (!cola.length) mostrar('', 'Código leído', '', 'Registrando…');
+  cola.push({ codigo: codigo, li: li, intentos: 0 });
+  procesarCola();
+}
+
+function pintarFila(li, a, b, clase) {
+  li.children[0].textContent = a;
+  li.children[1].textContent = b;
+  li.children[1].className = 'e-' + clase;
+}
+
+function procesarCola() {
+  if (enviando || !cola.length || !ses) return;
+  enviando = true;
+  var it = cola[0];
+  api('escanear', { token: it.codigo }).then(function (r) {
+    enviando = false;
+    if (r.sesionExpirada) { salir(r.msg); return; }      // lo pendiente se envía al volver a entrar
+    if (r.ocupado) { reintentar(it); return; }
+    cola.shift();
+    terminar(it, r);
+    procesarCola();
+  }).catch(function () { enviando = false; reintentar(it); });
+}
+
+function reintentar(it) {
+  it.intentos++;
+  pintarFila(it.li, it.codigo, 'Sin conexión, reintentando…', 'mal');
+  mostrar('mal', 'Sin conexión', '', cola.length + ' registro(s) pendiente(s). No cierres esta página.');
+  setTimeout(procesarCola, Math.min(15000, 1500 * it.intentos));
+}
+
+function terminar(it, r) {
+  var p = r.persona || {};
+  var curso = [p.grado, p.curso].filter(Boolean).join(' · ');
+  var clase, titulo, detalle;
+  if (r.ok && r.tipo === 'salida') { clase = 'salida'; titulo = 'SALIDA'; detalle = r.hora; }
+  else if (r.ok && r.estado === 'Tardanza') { clase = 'tarde'; titulo = 'TARDANZA'; detalle = r.hora + ' (' + r.retraso + ')'; }
+  else if (r.ok) { clase = 'ok'; titulo = 'ENTRADA'; detalle = r.hora; }
+  else { clase = 'mal'; titulo = 'NO REGISTRADO'; detalle = r.msg; }
+  // Repetir el carnet no es un error grave
+  if (r.tipo === 'completo' || r.tipo === 'temprano') titulo = 'YA REGISTRADO';
+
+  mostrar(clase, titulo, p.nombre || '', [curso, detalle].filter(Boolean).join(' — '));
+  pintarFila(it.li, p.nombre || it.codigo, r.ok ? titulo + ' ' + r.hora : r.msg, clase);
+  if (r.ok) pitido(1320, 0.15); else pitido(220, 0.35);
+}
+
+function mostrar(clase, titulo, nombre, detalle) {
+  var c = $('resultado');
+  c.className = clase;
+  c.textContent = '';
+  [['tit', titulo], ['nom', nombre], ['det', detalle]].forEach(function (x) {
+    if (!x[1]) return;
+    var d = document.createElement('div');
+    d.className = x[0]; d.textContent = x[1];
+    c.appendChild(d);
+  });
+}
+
+$('manual').onsubmit = function (ev) {
+  ev.preventDefault();
+  prepararSonido();
+  clearTimeout(finLectura);
+  recibir(normalizarCodigo($('codigo').value), true);
+  $('codigo').value = '';
+};
+$('codigo').oninput = function () { // lector sin Enter con el cursor en la casilla
+  clearTimeout(finLectura);
+  finLectura = setTimeout(function () {
+    if (FORMATO_CODIGO.test($('codigo').value.trim().toUpperCase())) $('manual').requestSubmit();
+  }, 400);
+};
+window.addEventListener('beforeunload', function (e) { if (cola.length) e.preventDefault(); });
+
+// ---------- Sonido y reloj ----------
+function prepararSonido() {
+  try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch (e) {}
+}
+document.addEventListener('pointerdown', prepararSonido);
+function pitido(frec, seg) {
+  if (!audio || audio.state !== 'running') return;
+  var o = audio.createOscillator(), g = audio.createGain();
+  o.frequency.value = frec; g.gain.value = 0.2;
+  o.connect(g); g.connect(audio.destination);
+  o.start(); o.stop(audio.currentTime + seg);
+}
+setInterval(function () { $('reloj').textContent = new Date().toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' }); }, 1000);
+
+// 1) Abierto desde el sistema: trae un pase y entra directo. Vale solo en esta pestaña.
+// 2) Abierto por su cuenta (celular, tablet): pide login y recuerda la sesión si se recarga.
+try {
+  if (location.hash.indexOf('#pase=') === 0) {
+    var pase = decodeURIComponent(location.hash.slice(6));
+    history.replaceState(null, '', location.pathname + location.search); // que no quede en la dirección
+    var datosPase = JSON.parse(pase);
+    if (datosPase.sesion) sessionStorage.setItem('scfa_pase', pase);
+    if (datosPase.modo === 'camara' || datosPase.modo === 'lector') {
+      modo = datosPase.modo; // lo que se eligió en el sistema; este equipo lo recuerda
+      guardar('scfa_modo', modo);
+    }
+  }
+} catch (e) {}
+try { ses = JSON.parse(sessionStorage.getItem('scfa_pase')); } catch (e) {}
+if (!ses) { try { ses = JSON.parse(leer('scfa_sesion')); } catch (e) {} }
+if (ses && ses.sesion) entrar(); else ses = null;
+</script>
+</body>
+</html>

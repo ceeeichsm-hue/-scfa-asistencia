@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<!-- ESTE ARCHIVO VA EN GITHUB (junto a Escanear.html). No lo pegues en Apps Script. -->
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#0b1f1a">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title>SCFA — Asistencia Escolar</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Crect width='120' height='120' rx='26' fill='%230f3a30'/%3E%3Cpath d='M60 30 20 50l40 19 40-19z' fill='%23fff'/%3E%3Cpath d='M36 64v14c0 7 11 12 24 12s24-5 24-12V64L60 75z' fill='%234ade80'/%3E%3C/svg%3E">
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1f1a; font-family: 'Segoe UI', system-ui, Roboto, Arial, sans-serif; }
+    iframe { width: 100%; height: 100%; border: 0; display: block; }
+    #portada { position: fixed; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+      padding: 24px; box-sizing: border-box; background: linear-gradient(155deg, #0b1f1a, #0f3a30 55%, #14604a); color: #fff; transition: opacity .4s, visibility .4s; }
+    #portada.fuera { opacity: 0; visibility: hidden; }
+    #portada svg { width: 130px; height: 130px; }
+    h1 { margin: 16px -10px 4px 0; font-size: 38px; letter-spacing: 10px; }
+    p { margin: 0; font-size: 17px; color: #c3ddd3; line-height: 1.5; }
+    .giro { width: 28px; height: 28px; margin: 28px 0 14px; border: 3px solid rgba(255,255,255,.2); border-top-color: #4ade80; border-radius: 50%; animation: g .8s linear infinite; }
+    @keyframes g { to { transform: rotate(360deg); } }
+    a { color: #86efac; font-size: 16px; margin-top: 14px; padding: 10px; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <div id="portada">
+    <svg viewBox="0 0 120 120" fill="none" aria-hidden="true">
+      <path d="M8 34V20A12 12 0 0 1 20 8H34M86 8h14a12 12 0 0 1 12 12v14M112 86v14a12 12 0 0 1-12 12H86M34 112H20A12 12 0 0 1 8 100V86" stroke="#4ade80" stroke-width="8" stroke-linecap="round"/>
+      <path d="M60 32 24 49l36 17 36-17z" fill="#fff"/>
+      <path d="M38 62v14c0 6 10 11 22 11s22-5 22-11V62L60 72z" fill="#4ade80"/>
+      <path d="M92 52v22" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+    </svg>
+    <h1>SCFA</h1>
+    <p>Control de asistencia escolar</p>
+    <div class="giro" id="giro"></div>
+    <p id="estado" role="status">Abriendo el sistema…</p>
+    <a id="ayuda" target="_blank" rel="noopener" hidden>¿No carga? Abrir en una pestaña nueva</a>
+  </div>
+
+  <iframe id="app" title="SCFA — Asistencia Escolar" allow="clipboard-write; fullscreen"></iframe>
+
+  <script>
+    // ============================================================
+    // ⚠️ LO ÚNICO QUE DEBES CAMBIAR: pega aquí la URL de tu aplicación
+    //    web de Apps Script (la que termina en /exec).
+    //    Es la misma que pusiste en Escanear.html
+    // ============================================================
+    var URL_SISTEMA = 'PEGA_AQUI_TU_URL_QUE_TERMINA_EN_/exec';
+
+    var app = document.getElementById('app'), ayuda = document.getElementById('ayuda');
+    if (/^https:\/\/.+\/exec$/.test(URL_SISTEMA)) {
+      ayuda.href = URL_SISTEMA;
+      app.addEventListener('load', function () { document.getElementById('portada').classList.add('fuera'); });
+      setTimeout(function () { ayuda.hidden = false; }, 12000); // si tarda mucho, ofrece abrirlo directo
+      app.src = URL_SISTEMA;
+    } else {
+      document.getElementById('giro').hidden = true;
+      document.getElementById('estado').textContent = 'Falta configurar esta página: edita index.html y pega la URL de Apps Script en URL_SISTEMA.';
+    }
+  </script>
+</body>
+</html>
